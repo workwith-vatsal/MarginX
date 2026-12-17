@@ -1,0 +1,49 @@
+// Add each measure separately in Power BI Desktop. Format ratios as percentages.
+Gross Sales = SUM(FactLine[gross])
+
+Discounts = SUM(FactLine[discounts])
+
+Recognised Refunds = SUM(FactLine[refunds])
+
+Net Sales = [Gross Sales] - [Discounts] - [Recognised Refunds]
+
+COGS = SUM(FactLine[cogs])
+
+Gross Profit = [Net Sales] - [COGS]
+
+Shipping = SUM(FactLine[freight])
+
+Fulfilment = SUM(FactLine[fulfilment])
+
+Payment Fees = SUM(FactLine[fees])
+
+Contribution Profit = [Gross Profit] - [Shipping] - [Fulfilment] - [Payment Fees]
+
+Contribution Margin = DIVIDE([Contribution Profit], [Net Sales])
+
+Total Orders = DISTINCTCOUNT(FactLine[order_id])
+
+Delivered Orders = COALESCE(CALCULATE([Total Orders], KEEPFILTERS(FactLine[delivered] = TRUE())), 0)
+
+Average Order Value = DIVIDE(CONVERT([Net Sales], DOUBLE), [Delivered Orders])
+
+Returned Orders = COALESCE(CALCULATE([Total Orders], KEEPFILTERS(FactLine[returned] = TRUE())), 0)
+
+Return Rate = DIVIDE([Returned Orders], [Delivered Orders])
+
+COD Attempts = COALESCE(CALCULATE([Total Orders], KEEPFILTERS(FactLine[cod_attempt] = TRUE())), 0)
+
+COD Failures = COALESCE(CALCULATE([Total Orders], KEEPFILTERS(FactLine[failed_cod] = TRUE())), 0)
+
+COD Failure Rate = DIVIDE([COD Failures], [COD Attempts])
+
+Failed COD Cost = COALESCE(-CALCULATE([Contribution Profit], KEEPFILTERS(FactLine[failed_cod] = TRUE())), 0)
+
+Monthly Revenue Growth =
+VAR PriorSales = CALCULATE([Net Sales], DATEADD(DimDate[day], -1, MONTH))
+RETURN IF(HASONEVALUE(DimDate[year_month]) && NOT ISBLANK([Net Sales]) && NOT ISBLANK(PriorSales),
+          DIVIDE([Net Sales] - PriorSales, PriorSales))
+
+Profitability by Product = [Contribution Profit]
+
+Profitability by Region = [Contribution Profit]

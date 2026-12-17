@@ -1,0 +1,160 @@
+.finding {
+  border-top: 1px solid var(--line);
+}
+.finding summary {
+  display: grid;
+  grid-template-columns: 1fr minmax(88px, 14%) minmax(130px, 23%) 20px;
+  gap: 18px;
+  align-items: center;
+  padding: 18px 23px;
+}
+.finding summary:hover,
+.finding[open] summary {
+  background: #f9f9ff;
+}
+.finding[open] summary svg {
+  transform: rotate(180deg);
+}
+.finding summary .pill {
+  justify-self: start;
+  font-size: 12px;
+}
+.finding small,
+.control small {
+  display: block;
+  color: var(--muted);
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 420;
+}
+.finding b {
+  font-weight: 600;
+}
+.impact {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.impact div {
+  margin-top: 7px;
+  height: 5px;
+  background: #ebedf5;
+  border-radius: 5px;
+}
+.impact i {
+  display: block;
+  height: 100%;
+  background: #7a68ec;
+  border-radius: inherit;
+}
+.detailbody {
+  padding: 18px 24px;
+}
+.detailbody b {
+  display: block;
+  color: #303752;
+  margin-bottom: 4px;
+}
+.scopegrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+  overflow-wrap: anywhere;
+}
+.focusbox {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: #eeedff;
+  border: 1px solid #dcd8ff;
+  border-radius: 13px;
+  padding: 17px 22px;
+  color: #493aaa;
+}
+.focusbox p {
+  color: #53507b;
+  margin-top: 4px;
+}
+.focusbox svg {
+  flex-shrink: 0;
+}
+.modelgrid {
+  display: grid;
+  grid-template-columns: minmax(325px, 34%) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--gap);
+}
+.control {
+  display: grid;
+  grid-template-columns: 1fr minmax(90px, 34%);
+  align-items: center;
+}
+.control input {
+  text-align: right;
+  padding: 5px;
+}
+.control input:disabled {
+  background: #f2f4f8;
+  color: #868fa1;
+}
+.comparison p {
+  margin-top: 5px;
+}
+.comparison td,
+.comparison th {
+  padding: 10px 15px;
+}
+.comparison tr:nth-child(-n + 3) {
+  background: #fafaff;
+  font-weight: 600;
+}
+.comparison th,
+.comparison td:first-child {
+  text-transform: none;
+}
+.comparison td:first-child,
+.comparison th:first-child {
+  position: sticky;
+  left: 0;
+  background: white;
+  box-shadow: 1px 0 var(--line);
+}
+.comparison td:first-child {
+  font-size: 12px;
+}
+.modelgrid input {
+  width: 100%;
+}
+@media (max-width: 960px) {
+  .modelgrid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 650px) {
+  .finding summary {
+    grid-template-columns: 1fr auto 16px;
+    gap: 9px;
+    padding: 13px;
+  }
+  .finding summary .pill {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .finding summary .impact {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .finding summary svg {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .scopegrid {
+    grid-template-columns: 1fr;
+  }
+  .detailbody {
+    padding: 15px;
+  }
+  .comparison td:first-child {
+    max-width: 115px;
+    white-space: normal;
+  }
+}
