@@ -195,6 +195,22 @@ Render marked commit `6977b34` live on its Free Docker service at [MarginX](http
 
 **Local regression results** — 78 backend tests passed, including the new UTC cutoff case. Starlette emitted two dependency deprecation warnings. All 12 frontend unit tests and three frontend integration tests passed. The integration suite used the local API. The signed-in checks above used the hosted website. Large reports and uncached dashboard queries took several seconds on the free instance.
 
+## 2026-12-18 — Security hardening
+
+**Access model** — [Recruiter demo](https://marginx-fmc6.onrender.com/demo/) and [administrator workspace](https://marginx-fmc6.onrender.com/) share the existing Render Free service and Neon Free database. Guest access is public and read-only. The demo uses a separate API router and checks the exact seed-42 digest, generator version and synthetic flag. It permits sample reports and non-persistent scenarios. Imports, raw order tables, deletion and administrative API documentation are outside the demo. Public assets contain the compiled frontend. The administrator retains HTTP Basic authentication over HTTPS. No administrator credentials belong in Git.
+
+**Traffic and browser controls** — Added a shared ten-failure rolling minute for administrator credentials, a separate 180-request rolling minute for the demo API, two concurrent guest computations and a 16 KiB guest scenario body limit. HTTP 429 carries a retry interval. The single-worker counters reset on restart. The shared login cooldown may temporarily affect the owner. Added HSTS, CSP, browser permissions, cross-origin resource and opener policies. The API documentation has a scoped CDN exception. See [access controls and recovery](docs/SECURITY.md).
+
+**Dependency alerts** — Enabled GitHub Dependabot alerts. GitHub reported 43 alerts for the development PDF reader and six upload parser alerts in each of two manifests. Updated pypdf to 7.4.1 and python-multipart to 0.0.36. GitHub subsequently reported 55 fixed and zero open alerts. This is a point-in-time dependency check. No alerts were dismissed.
+
+**Recovery** — The manual PostgreSQL utility uses a hidden connection prompt, a custom-format dump, SHA-256 verification and a transactional restore to a fresh database. A temporary local recovery drill reconciled 12,000 orders, INR 19,874,152.00 net sales and INR 4,982,802.66 contribution. Tests rejected a changed archive and a nonempty target. The hosted database was not copied or restored. Backups require operator action and protected storage.
+
+**Regression tests** — 80 backend tests, 14 frontend tests and three local API integration tests passed. The hosted frontend build and pip dependency check passed. Two Starlette deprecation warnings remain. Login cooldown, sample isolation, filtered results and write restrictions were exercised locally with test data.
+
+**Live verification** — Render marked [07e4987](https://github.com/workwith-vatsal/MarginX/commit/07e4987) live on the existing Free service. A signed-out browser loaded the read-only demo, reports and refreshed overview with no management link. A separate authenticated browser showed Administrator and Data Management. Both displayed 12,000 orders, INR 19,874,152.00 net sales and INR 4,982,802.66 contribution. The public catalog exposed only the approved sample. All 30 reference metrics matched across overview, leakage, scenario baseline, report preview and the management CSV (150 comparisons). The INR 80 shipping scenario reproduced the INR 167,048 uplift.
+
+Anonymous checks returned 200 for the demo and health endpoint, and 401 for the administrator root, dataset catalog and API docs. Verified eight browser protection headers on each of these responses. No live login stress test or destructive data operation was performed. Share the demo URL, never the administrator password.
+
 ## 2026-12-18 — Live website link on GitHub
 
 The README and GitHub About website field point to the [live MarginX dashboard](https://marginx-fmc6.onrender.com/). The README identifies the sign-in requirement and links to the [public walkthrough](docs/PORTFOLIO.md) for visitors without credentials. This documentation update leaves the application, authentication settings and hosted data unchanged.
