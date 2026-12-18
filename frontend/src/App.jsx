@@ -100,7 +100,7 @@ function Sidebar({ items, choose, hide, visible }) {
         </nav>
         <div className="foot">
           <i />
-          Local workspace
+          {import.meta.env.VITE_HOSTED ? 'Private workspace' : 'Local workspace'}
           <button
             className="icon"
             title="Refresh data"
@@ -129,7 +129,7 @@ function Settings() {
       </label>
       <p>This browser remembers your preference. CSV exports retain the original amounts.</p>
       <h2>Workspace</h2>
-      <p>Local PostgreSQL · INR · Asia/Kolkata · Metric definitions 002</p>
+      <p>{import.meta.env.VITE_HOSTED ? 'Hosted' : 'Local'} PostgreSQL · INR · Asia/Kolkata · Metric definitions 002</p>
       <div className="actions">
         <a className="button" href="/docs" target="_blank" rel="noreferrer">
           API documentation

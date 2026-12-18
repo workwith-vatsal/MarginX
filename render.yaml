@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: marginx
+    runtime: docker
+    plan: free
+    region: singapore
+    autoDeployTrigger: "off"
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: MARGINX_PASSWORD
+        generateValue: true

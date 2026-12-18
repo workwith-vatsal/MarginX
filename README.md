@@ -4,7 +4,7 @@ MarginX follows Indian e-commerce orders from list price to contribution profit.
 
 [Five-minute demo](docs/PORTFOLIO.md) · [Cost review](#where-do-costs-add-up) · [Power BI](#power-bi-desktop) · [Run locally](#run-locally) · [Tests](docs/TESTING.md)
 
-The repository includes a reproducible **synthetic** sample generator, PostgreSQL views, a FastAPI backend, a React application and the source for a three-page Power BI report. All examples use 2025 order dates and INR excluding GST. The app runs locally.
+The repository includes a reproducible **synthetic** sample generator, PostgreSQL views, a FastAPI backend, a React application and the source for a three-page Power BI report. All examples use 2025 order dates and INR excluding GST. Run locally or [deploy a private workspace](#deploy-a-private-workspace).
 
 ![MarginX executive overview showing 12,000 orders, a 25.07% contribution margin, monthly sales and profit, and a breakdown of variable costs.](docs/screenshots/app-overview.jpg)
 
@@ -49,6 +49,17 @@ MarginX flagged ₹5,19,258.87 across 8,704 orders. Of that, ₹1,49,408 came fr
 3. Explore sales, products, customers and regions in React with JavaScript, Vite, React Router, Tailwind CSS, Recharts and Lucide. Profit Leakage separates incurred costs from estimates. Decision Simulator compares up to four plans under [explicit assumptions](docs/DECISION_INTELLIGENCE.md).
 
 In [Reports](http://127.0.0.1:5173/reports), review the selected snapshot and filters, then download the three-page management PDF, Excel workbook, analytical CSV or Power BI ZIP. Downloads cover observed results and review findings. Temporary simulator plans are excluded. Clear filters before exporting a complete dataset. The [Power BI guide](docs/POWER_BI_GUIDE.md) covers relationships, [DAX measures](powerbi/Measures.dax), report design and reconciliation.
+
+## Deploy a private workspace
+
+The [Render Blueprint](render.yaml) runs React and FastAPI together on a free web service in Singapore. Use a separate [Neon Free](https://neon.com/pricing) PostgreSQL project to avoid the 30-day expiry of Render's free database. [Render Free](https://render.com/docs/free) sleeps after 15 idle minutes. The next request wakes it. Usage limits apply and availability can change.
+
+1. Create a dedicated empty Neon project in Singapore. In **Connect**, turn off connection pooling and copy the PostgreSQL connection string including `sslmode=require`.
+2. [Deploy MarginX on Render](https://render.com/deploy?repo=https://github.com/workwith-vatsal/MarginX). Review the single **Free** web service. Paste the connection string directly into Render's secret `DATABASE_URL` field. Keep it out of Git, logs and chat.
+3. Initial startup applies Alembic migrations and loads the synthetic sample if the dataset catalog is empty. Open the service's HTTPS URL. Sign in with username `marginx` and the generated `MARGINX_PASSWORD` in the service's Environment settings.
+4. Confirm 12,000 orders and INR 19,874,152.00 net sales. An anonymous request to `/api/v1/datasets` should return 401. Only `GET /health` is public. Deploy future updates manually after review.
+
+This is a single-owner portfolio deployment. Anyone with the password has full access, including dataset deletion. Use a private browser window and close it when finished to clear cached HTTP Basic credentials. Rotate the password in Render if shared. Use synthetic data, retain backups outside the service and review provider quotas. The container does not include the local database, uploads or Power BI binary.
 
 ## Run locally
 
@@ -116,7 +127,7 @@ The [QA record](PROJECT_CONTEXT.md) documents 75 backend tests, 12 isolated UI t
 
 ## Scope and limitations
 
-This is a local, single-user portfolio application. Keep both servers on loopback. Authentication, hosted deployment and production load testing are outside the current scope. Snapshots are processed in memory. Use pseudonymous data and keep credentials, imports and exports out of Git. The sample is fictional. Contribution excludes fixed overhead, and simulated changes assume fixed demand. No realised savings or causal effects have been measured. PDF space and font coverage can limit long or multilingual labels. Use the workbook or CSV for full text.
+Keep both development servers on loopback. Only the hosted entry point enforces authentication. Production load testing is outside the current scope. Snapshots are processed in memory. Use pseudonymous data and keep credentials, imports and exports out of Git. The sample is fictional. Contribution excludes fixed overhead, and simulated changes assume fixed demand. No realised savings or causal effects have been measured. PDF space and font coverage can limit long or multilingual labels. Use the workbook or CSV for full text.
 
 ## Power BI Desktop
 
