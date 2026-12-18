@@ -214,3 +214,11 @@ Anonymous checks returned 200 for the demo and health endpoint, and 401 for the 
 ## 2026-12-18 — Live website link on GitHub
 
 The README and GitHub About website field point to the [live MarginX dashboard](https://marginx-fmc6.onrender.com/). The README identifies the sign-in requirement and links to the [public walkthrough](docs/PORTFOLIO.md) for visitors without credentials. This documentation update leaves the application, authentication settings and hosted data unchanged.
+
+## 2026-12-18 — Administrator authentication and encrypted backups
+
+Replaced hosted Basic authentication with password plus TOTP. Registration requires confirmation before workspace access. The administrator must enroll privately on the live site and save the recovery codes. Hosted startup creates a separate authentication table. The dashboard keeps its existing analytics schema. Sessions expire after eight hours or on restart. Recovery replaces the factor and all codes. See [operations and recovery](docs/SECURITY.md).
+
+Configured a public standard GitHub runner for daily 21:17 UTC encrypted PostgreSQL backups with seven-day retention. The public recipient is an Actions variable. The private age key stays outside the checkout. Production backups require the owner to provision the direct Neon URL as an Actions secret. A rehearsal run is separate from a production backup. No paid plan changes.
+
+Local encrypted recovery drill matched 12,000 orders, INR 19,874,152.00 net sales and INR 4,982,802.66 contribution. Restore rejected a nonempty target and a changed archive. Hosted frontend build passed along with 14 UI tests and three live local API tests.

@@ -60,10 +60,10 @@ The [Render Blueprint](render.yaml) runs React and FastAPI together on a free we
 
 1. Create a dedicated empty Neon project in Singapore. In **Connect**, turn off connection pooling and copy the PostgreSQL connection string including `sslmode=require`.
 2. [Deploy MarginX on Render](https://render.com/deploy?repo=https://github.com/workwith-vatsal/MarginX). Review the single **Free** web service. Paste the connection string directly into Render's secret `DATABASE_URL` field. Keep it out of Git, logs and chat.
-3. Initial startup applies Alembic migrations and loads the synthetic sample if the dataset catalog is empty. Open the service's HTTPS URL. Sign in with username `marginx` and the generated `MARGINX_PASSWORD` in the service's Environment settings.
+3. Initial startup applies Alembic migrations and loads the synthetic sample if the dataset catalog is empty. Open the service's HTTPS URL. Use the generated `MARGINX_PASSWORD` from Render. On first use leave the code blank, scan the QR with an authenticator, save the recovery codes offline and confirm with six digits.
 4. Visit `/demo/` without signing in. Confirm 12,000 orders and INR 19,874,152.00 net sales. The guest API serves only the verified sample. The administrator catalog at `/api/v1/datasets` should return 401 without credentials. Deploy future updates manually after review.
 
-Share the demo URL with visitors. The administrator password grants full access, including dataset deletion. Use a private browser window and close it when finished to clear cached HTTP Basic credentials. Rotate the password in Render if shared. See [access controls, backups and recovery](docs/SECURITY.md). The container excludes the local database, uploads and Power BI binary.
+Share the demo URL with visitors. Administrator access requires the password and a one-time code. Sign out under Settings. See [access controls, backups and recovery](docs/SECURITY.md). The container excludes the local database, uploads and Power BI binary.
 
 ## Run locally
 

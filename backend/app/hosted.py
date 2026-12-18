@@ -2,11 +2,10 @@
 import asyncio
 import os
 import time
-from base64 import b64encode
 from collections import deque
 from math import ceil
 from pathlib import Path
-from secrets import compare_digest
+from app.admin import Admin, page as login_page
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, RedirectResponse, Response
@@ -41,7 +40,8 @@ def create_app(dist=None):
     password = os.getenv("MARGINX_PASSWORD", "")
     if len(password) < 24 or not password.isascii() or not password.isprintable():
         raise RuntimeError("Set MARGINX_PASSWORD to a random printable ASCII secret of 24+ characters")
-    expected = b"Basic " + b64encode(f"marginx:{password}".encode())
+    admin = Admin(password)
+    login_lock = asyncio.Lock()
     dist = dist or Path(__file__).resolve().parents[2] / "frontend" / "dist"
     if not (dist / "index.html").is_file():
         raise RuntimeError("Build the React frontend before starting the hosted app")
@@ -56,18 +56,27 @@ def create_app(dist=None):
             return Response('{"status":"ok"}', media_type="application/json")
         path = request.url.path
         guest = path == "/demo" or path.startswith("/demo/")
-        if not guest and not path.startswith("/assets/"):
-            credentials = request.headers.get("authorization", "")
-            if credentials and (delay := failures.retry_after()):
-                return throttle(delay)
-            if not compare_digest(credentials.encode(), expected):
-                if credentials:
-                    failures.record()
-                return Response(status_code=401, headers={"WWW-Authenticate": 'Basic realm="MarginX"'})
         if request.method not in {"GET", "HEAD"}:
             origin = request.headers.get("origin")
             if origin != "https://" + request.headers.get("host", ""):
                 return Response(status_code=403)
+        if path == "/auth/login" and request.method == "POST":
+            fields = await admin.parse_login(request)
+            if isinstance(fields, Response):
+                return fields
+            async with login_lock:
+                if delay := failures.retry_after():
+                    return throttle(delay)
+                response = await admin.login(fields)
+                if response.status_code != 303:
+                    failures.record()
+                return response
+        if path == "/auth/logout" and request.method == "POST":
+            return admin.logout(request)
+        if not guest and not path.startswith("/assets/") and not admin.active(request):
+            if request.method == "GET" and not path.startswith("/api/"):
+                return login_page()
+            return Response(status_code=401)
         if guest and path.startswith("/demo/api/"):
             if delay := queries.retry_after():
                 return throttle(delay)
@@ -92,7 +101,7 @@ def create_app(dist=None):
         response.headers["Cache-Control"] = "private, no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
-        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Referrer-Policy"] = "same-origin"
         response.headers["Strict-Transport-Security"] = "max-age=31536000"
         response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=()"
         response.headers["Cross-Origin-Resource-Policy"] = "same-origin"

@@ -1,0 +1,82 @@
+name: Encrypted database backup
+on:
+  schedule:
+    - cron: '17 21 * * *'
+  workflow_dispatch:
+    inputs:
+      rehearsal:
+        description: Use a disposable test database only
+        type: boolean
+        default: false
+
+permissions: {}
+concurrency: marginx-backup
+
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Prepare PostgreSQL and age
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y age
+          docker pull postgres:18-bookworm
+      - name: Prepare disposable rehearsal database
+        if: inputs.rehearsal
+        run: |
+          docker run -d --name rehearsal --network none -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18-bookworm
+          for i in {1..40}; do
+            if docker exec rehearsal pg_isready -h localhost -U postgres; then break; fi
+            sleep 1
+          done
+          docker exec rehearsal psql -U postgres -c 'CREATE TABLE rehearsal AS SELECT 12000 AS orders'
+      - name: Stream the database directly into age
+        env:
+          SOURCE: ${{ !inputs.rehearsal && secrets.MARGINX_BACKUP_URL || '' }}
+          REHEARSAL: ${{ inputs.rehearsal }}
+          RECIPIENT: ${{ vars.MARGINX_BACKUP_RECIPIENT }}
+        shell: python
+        run: |
+          import os, subprocess, sys
+          from urllib.parse import urlsplit, parse_qs, unquote
+          try:
+              url = urlsplit(os.environ.pop('SOURCE'))
+              recipient = os.environ.pop('RECIPIENT')
+              settings = {}
+              if os.environ['REHEARSAL'] == 'true':
+                  cmd = ['docker', 'exec', 'rehearsal', 'pg_dump', '-U', 'postgres', '-Fc', '-w', '-O', '-x']
+              else:
+                  ssl = parse_qs(url.query).get('sslmode', [''])[0]
+                  if (url.scheme not in ('postgresql', 'postgres') or not url.hostname
+                      or '-pooler.' in url.hostname or not url.hostname.endswith('.neon.tech')
+                      or not url.password or not url.username or len(url.path) < 2
+                      or ssl not in ('require', 'verify-ca', 'verify-full')
+                      or not recipient.startswith('age1')):
+                      sys.exit('Configure the direct Neon SSL URL and public age recipient.')
+                  settings = dict(PGHOST=url.hostname, PGPORT=str(url.port or 5432),
+                                  PGUSER=unquote(url.username), PGPASSWORD=unquote(url.password),
+                                  PGDATABASE=unquote(url.path[1:]), PGSSLMODE='verify-full',
+                                  PGSSLROOTCERT='system', PGCONNECT_TIMEOUT='30')
+                  cmd = ['docker', 'run', '--rm']
+                  for name in settings:
+                      cmd.extend(['-e', name])
+                  cmd.extend(['postgres:18-bookworm', 'pg_dump', '-Fc', '-w', '-O', '-x'])
+              with subprocess.Popen(cmd, env={**os.environ, **settings}, stdout=subprocess.PIPE,
+                                    stderr=subprocess.DEVNULL) as dump:
+                  result = subprocess.run(['age', '-r', recipient, '-o', 'marginx.dump.age'],
+                                          stdin=dump.stdout)
+                  dump.stdout.close()
+                  if dump.wait() or result.returncode:
+                      sys.exit('Backup failed. Check database access and recipient settings.')
+          except Exception:
+              sys.exit('Unable to complete encrypted backup.')
+      - name: Retain encrypted archive for seven days
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.rehearsal && 'rehearsal' || 'marginx' }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: marginx.dump.age
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

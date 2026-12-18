@@ -9,6 +9,7 @@ from alembic.config import Config
 from app.datasets.load import load
 from app.datasets.sample import generate
 from app.db.schema_v1 import datasets
+from app.admin import DDL
 from app.hosted import create_app
 
 
@@ -21,7 +22,8 @@ def prepare_database():
     command.upgrade(Config("alembic.ini"), "head")
     engine = sa.create_engine(url, hide_parameters=True)
     try:
-        with engine.connect() as conn:
+        with engine.begin() as conn:
+            conn.execute(sa.text(DDL))
             empty = conn.scalar(sa.select(datasets.c.dataset_id).limit(1)) is None
         if empty:
             load(engine, generate())

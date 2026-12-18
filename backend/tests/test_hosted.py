@@ -1,3 +1,8 @@
+import re
+import time
+import pyotp
+import sqlalchemy as sa
+from app import admin
 import secrets
 
 import pytest
@@ -16,7 +21,27 @@ def test_requires_secret_and_tls(monkeypatch):
         prepare_database()
 
 
-def test_hosted_access(tmp_path, monkeypatch):
+ORIGIN = {"Origin": "https://example.org"}
+
+
+def enroll(client, password, recovery=""):
+    result = client.post("/auth/login", data=dict(password=password, code=recovery), headers=ORIGIN)
+    assert result.status_code == 200 and "data:image/png" in result.text
+    secret = re.search(r"<code>(.*?)</code>", result.text)[1]
+    setup = re.search(r'name="setup" value="(.*?)"', result.text)[1]
+    backup = re.search(r"<pre>(.*?)<br>", result.text)[1]
+    assert client.get("/").status_code == 401
+    form = dict(setup=setup, code=pyotp.TOTP(secret).now())
+    response = client.post("/auth/login", data=form, headers=ORIGIN, follow_redirects=False)
+    assert response.status_code == 303
+    assert all(key in response.headers["set-cookie"].lower() for key in ("secure","httponly","samesite=strict"))
+    return secret, backup, form["code"]
+
+
+def test_hosted_access(tmp_path, monkeypatch, database):
+    with database.begin() as conn:
+        conn.execute(sa.text(admin.DDL))
+    monkeypatch.setattr(admin, "database", lambda: database)
     password = secrets.token_hex(24)
     monkeypatch.setenv("MARGINX_PASSWORD", password)
     (tmp_path / "assets").mkdir()
@@ -27,7 +52,12 @@ def test_hosted_access(tmp_path, monkeypatch):
         for path in ["/", "/products", "/data", "/api/v1/datasets", "/docs", "/openapi.json"]:
             assert client.get(path).status_code == 401
         assert client.get("/", auth=("marginx", "invalid")).status_code == 401
-        client.auth = ("marginx", password)
+        assert client.get("/", auth=("marginx", password)).status_code == 401
+        assert client.post("/auth/login", data=dict(password=password)).status_code == 403
+        secret, backup, used = enroll(client, password)
+        with database.connect() as conn:
+            row = conn.execute(sa.text("SELECT * FROM marginx_admin")).first()
+            assert secret.encode() not in bytes(row.seed) and backup not in row.recovery
         assert client.get("/products").text == "dashboard"
         assert client.get("/assets/app.js").text == "demo"
         assert client.get("/api/v1/datasets/schema").status_code == 200
@@ -36,6 +66,21 @@ def test_hosted_access(tmp_path, monkeypatch):
         assert client.delete("/unknown", headers={"Origin": "https://other.org"}).status_code == 403
         assert client.post("/unknown", headers={"Origin": "https://example.org"}).status_code == 404
         assert "no-store" in client.get("/").headers["cache-control"]
+        client.post("/auth/logout", headers=ORIGIN)
+        assert client.get("/").status_code == 401
+    with TestClient(create_app(tmp_path), base_url="https://example.org") as client:
+        def login(code):
+            return client.post("/auth/login", data=dict(password=password,code=code), headers=ORIGIN)
+        for invalid in ("", "wrong", used):
+            assert login(invalid).status_code == 401
+        assert login(pyotp.TOTP(secret).at(time.time()+30)).text == "dashboard"
+        client.post("/auth/logout", headers=ORIGIN)
+        enroll(client, password, backup)
+        assert login(backup).status_code == 401
+        with monkeypatch.context() as patch:
+            from types import SimpleNamespace
+            patch.setattr(admin, "time", SimpleNamespace(monotonic=lambda: time.monotonic()+admin.TTL+1))
+            assert client.get("/products").status_code == 401
 
 
 @pytest.fixture
@@ -60,12 +105,12 @@ def test_headers_and_login_window(hosted, monkeypatch):
         assert "camera=()" in response.headers["permissions-policy"]
         assert response.headers["strict-transport-security"] == "max-age=31536000"
     for _ in range(10):
-        assert hosted.get("/", auth=("marginx", "fixture")).status_code == 401
-    limited = hosted.get("/", auth=("marginx", "fixture"))
+        assert hosted.post("/auth/login", headers=ORIGIN, data={"password": "fixture"}).status_code == 401
+    limited = hosted.post("/auth/login", headers=ORIGIN, data={"password": "fixture"})
     assert limited.status_code == 429 and limited.headers["retry-after"] == "60"
     assert hosted.get("/demo/").status_code == 200
     clock.monotonic = lambda: 160
-    assert hosted.get("/", auth=("marginx", "fixture")).status_code == 401
+    assert hosted.post("/auth/login", headers=ORIGIN, data={"password": "fixture"}).status_code == 401
 
 
 def test_demo_isolated(hosted, database, sample):
