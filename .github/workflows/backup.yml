@@ -39,7 +39,7 @@ jobs:
           RECIPIENT: ${{ vars.MARGINX_BACKUP_RECIPIENT }}
         shell: python
         run: |
-          import os, subprocess, sys
+          import os, subprocess, sys, tempfile
           from urllib.parse import urlsplit, parse_qs, unquote
           try:
               url = urlsplit(os.environ.pop('SOURCE'))
@@ -58,18 +58,30 @@ jobs:
                   settings = dict(PGHOST=url.hostname, PGPORT=str(url.port or 5432),
                                   PGUSER=unquote(url.username), PGPASSWORD=unquote(url.password),
                                   PGDATABASE=unquote(url.path[1:]), PGSSLMODE='verify-full',
-                                  PGSSLROOTCERT='system', PGCONNECT_TIMEOUT='30')
-                  cmd = ['docker', 'run', '--rm']
+                                  PGSSLROOTCERT='/tmp/roots.crt', PGCONNECT_TIMEOUT='30')
+                  cmd = ['docker', 'run', '--rm', '-v',
+                         '/etc/ssl/certs/ca-certificates.crt:/tmp/roots.crt:ro']
                   for name in settings:
                       cmd.extend(['-e', name])
                   cmd.extend(['postgres:18-bookworm', 'pg_dump', '-Fc', '-w', '-O', '-x'])
-              with subprocess.Popen(cmd, env={**os.environ, **settings}, stdout=subprocess.PIPE,
-                                    stderr=subprocess.DEVNULL) as dump:
+              with tempfile.TemporaryFile() as errors, subprocess.Popen(cmd, env={**os.environ, **settings}, stdout=subprocess.PIPE,
+                                    stderr=errors) as dump:
                   result = subprocess.run(['age', '-r', recipient, '-o', 'marginx.dump.age'],
                                           stdin=dump.stdout)
                   dump.stdout.close()
-                  if dump.wait() or result.returncode:
-                      sys.exit('Backup failed. Check database access and recipient settings.')
+                  if dump.wait():
+                      errors.seek(0)
+                      message = errors.read().lower()
+                      for label in ('certificate', 'authentication failed', 'permission denied',
+                                    'could not translate', 'timeout', 'refused', 'ssl error',
+                                    'does not exist', 'server version mismatch', 'quota',
+                                    'endpoint is disabled', 'password authentication', 'channel binding',
+                                    'network is unreachable', 'connection to server'):
+                          if label.encode() in message:
+                              sys.exit('Database backup failed - ' + label)
+                      sys.exit('Unable to run pg_dump.')
+                  if result.returncode:
+                      sys.exit('Archive encryption failed.')
           except Exception:
               sys.exit('Unable to complete encrypted backup.')
       - name: Retain encrypted archive for seven days
