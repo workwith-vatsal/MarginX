@@ -26,6 +26,7 @@ data/*
 *.pbit
 *.zip
 *.dump
+*.dump.sha256
 *.bak
 *.sqlite*
 *.csv

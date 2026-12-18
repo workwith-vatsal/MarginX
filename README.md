@@ -1,6 +1,8 @@
 # MarginX | E-commerce profit and decision analysis
 
-**[Open the live MarginX dashboard](https://marginx-fmc6.onrender.com/)** (sign-in required) · [Explore the five-minute walkthrough](docs/PORTFOLIO.md) (no sign-in needed)
+**[Explore the read-only MarginX demo](https://marginx-fmc6.onrender.com/demo/)** · [Five-minute walkthrough](docs/PORTFOLIO.md) · [Administrator sign-in](https://marginx-fmc6.onrender.com/)
+
+The public demo uses 12,000 synthetic orders. Explore the charts, compare shipping quotes and download reports without signing in. The free service can take a moment to wake up.
 
 MarginX follows Indian e-commerce orders from list price to contribution profit. It helps a merchandising team identify products that generate sales but leave little profit after returns, freight and payment fees. An operations team can compare policies against the same orders before committing to a trial.
 
@@ -59,9 +61,9 @@ The [Render Blueprint](render.yaml) runs React and FastAPI together on a free we
 1. Create a dedicated empty Neon project in Singapore. In **Connect**, turn off connection pooling and copy the PostgreSQL connection string including `sslmode=require`.
 2. [Deploy MarginX on Render](https://render.com/deploy?repo=https://github.com/workwith-vatsal/MarginX). Review the single **Free** web service. Paste the connection string directly into Render's secret `DATABASE_URL` field. Keep it out of Git, logs and chat.
 3. Initial startup applies Alembic migrations and loads the synthetic sample if the dataset catalog is empty. Open the service's HTTPS URL. Sign in with username `marginx` and the generated `MARGINX_PASSWORD` in the service's Environment settings.
-4. Confirm 12,000 orders and INR 19,874,152.00 net sales. An anonymous request to `/api/v1/datasets` should return 401. Only `GET /health` is public. Deploy future updates manually after review.
+4. Visit `/demo/` without signing in. Confirm 12,000 orders and INR 19,874,152.00 net sales. The guest API serves only the verified sample. The administrator catalog at `/api/v1/datasets` should return 401 without credentials. Deploy future updates manually after review.
 
-This is a single-owner portfolio deployment. Anyone with the password has full access, including dataset deletion. Use a private browser window and close it when finished to clear cached HTTP Basic credentials. Rotate the password in Render if shared. Use synthetic data, retain backups outside the service and review provider quotas. The container does not include the local database, uploads or Power BI binary.
+Share the demo URL with visitors. The administrator password grants full access, including dataset deletion. Use a private browser window and close it when finished to clear cached HTTP Basic credentials. Rotate the password in Render if shared. See [access controls, backups and recovery](docs/SECURITY.md). The container excludes the local database, uploads and Power BI binary.
 
 ## Run locally
 

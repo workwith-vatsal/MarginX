@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react'
 
-export const root = '/api/v1/datasets'
+export const guest = import.meta.env.VITE_HOSTED === 'true' && location.pathname.startsWith('/demo/')
+export const root = (guest ? '/demo' : '') + '/api/v1/datasets'
 export async function request(url, options) {
   const response = await fetch(url, options)
+  if (response.status === 429) {
+    throw new Error(`Busy right now. Please retry in ${response.headers.get('Retry-After') || 60} seconds.`)
+  }
   if (response.status === 204) return null
   const body = await response.json().catch(() => null)
   if (!response.ok || !body) {

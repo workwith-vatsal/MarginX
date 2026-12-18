@@ -18,7 +18,7 @@ import {
   X,
   RefreshCw,
 } from 'lucide-react'
-import { invalidate, root, useData } from './api/client'
+import { guest, invalidate, root, useData } from './api/client'
 import { Workspace, useWorkspace } from './components/UI'
 import Filters from './components/Filters'
 import { Analysis, Customers } from './features/Analysis'
@@ -40,7 +40,8 @@ const pages = [
   ['reports', 'Reports', FileText],
   ['data', 'Data Management', Database],
   ['settings', 'Settings', Settings2],
-]
+].filter(([path]) => !guest || path !== 'data')
+const selectionKey = guest ? 'mx-demo-dataset' : 'mx-dataset'
 const Overview = lazy(() => import('./features/Overview'))
 function Sidebar({ items, choose, hide, visible }) {
   const { dataset, refresh } = useWorkspace()
@@ -68,8 +69,8 @@ function Sidebar({ items, choose, hide, visible }) {
               <b>{dataset.name}</b>
               <small>{dataset.synthetic ? 'Synthetic data' : 'Uploaded data'}</small>
             </div>
-            <ChevronDown size={15} />
-            <select
+            {!guest && <ChevronDown size={15} />}
+            {!guest && <select
               aria-label="Active dataset"
               value={dataset.dataset_id}
               onChange={(e) => {
@@ -82,7 +83,7 @@ function Sidebar({ items, choose, hide, visible }) {
                   {v.name}
                 </option>
               ))}
-            </select>
+            </select>}
           </div>
         )}
         <nav>
@@ -100,7 +101,7 @@ function Sidebar({ items, choose, hide, visible }) {
         </nav>
         <div className="foot">
           <i />
-          {import.meta.env.VITE_HOSTED ? 'Private workspace' : 'Local workspace'}
+          {guest ? 'Read-only demo' : import.meta.env.VITE_HOSTED ? 'Administrator' : 'Local workspace'}
           <button
             className="icon"
             title="Refresh data"
@@ -131,9 +132,11 @@ function Settings() {
       <h2>Workspace</h2>
       <p>{import.meta.env.VITE_HOSTED ? 'Hosted' : 'Local'} PostgreSQL · INR · Asia/Kolkata · Metric definitions 002</p>
       <div className="actions">
-        <a className="button" href="/docs" target="_blank" rel="noreferrer">
+        {guest ? <a className="button" href="https://github.com/workwith-vatsal/MarginX" target="_blank" rel="noreferrer">
+          View project
+        </a> : <a className="button" href="/docs" target="_blank" rel="noreferrer">
           API documentation
-        </a>
+        </a>}
         <button onClick={() => refresh(dataset?.dataset_id)}>
           <RefreshCw />
           Refresh data
@@ -228,7 +231,7 @@ function Shell({ items, choose, refresh, dataset }) {
         </header>
         <div key={JSON.stringify(filters)}>
           {!dataset && pathname !== '/settings' ? (
-            <Data />
+            guest ? <p role="alert">The synthetic demo is temporarily unavailable.</p> : <Data />
           ) : (
             <Routes>
               <Route
@@ -246,7 +249,7 @@ function Shell({ items, choose, refresh, dataset }) {
               <Route path="/leakage" element={<Leakage />} />
               <Route path="/simulator" element={<Simulator />} />
               <Route path="/reports" element={<Reports />} />
-              <Route path="/data" element={<Data />} />
+              {!guest && <Route path="/data" element={<Data />} />}
               <Route path="/settings" element={<Settings />} />
               <Route path="*" element={<Navigate replace to="/" />} />
             </Routes>
@@ -258,12 +261,12 @@ function Shell({ items, choose, refresh, dataset }) {
 }
 function Catalog({ refresh }) {
   const catalog = useData(root, {}, true)
-  const [selected, set] = useState(localStorage.getItem('mx-dataset'))
+  const [selected, set] = useState(localStorage.getItem(selectionKey))
   const items = catalog.value || []
   const id = items.find((d) => d.dataset_id === selected)?.dataset_id || items[0]?.dataset_id
   const detail = useData(id ? root + '/' + id : null)
   function choose(uid) {
-    localStorage.setItem('mx-dataset', uid)
+    localStorage.setItem(selectionKey, uid)
     set(uid)
   }
   if (catalog.error || (id && detail.error))
@@ -290,7 +293,7 @@ export default function App() {
       key={generation}
       refresh={(id) => {
         invalidate()
-        localStorage.setItem('mx-dataset', id || '')
+        localStorage.setItem(selectionKey, id || '')
         reset((g) => g + 1)
       }}
     />

@@ -64,7 +64,15 @@ def result(scope, data):
     return Result(dataset=scope.metadata, filters=asdict(scope.filters), data=data)
 
 
-def analyze(dataset_id: UUID, db: Database, start: date | None = None, end: date | None = None,
+def load_snapshot(dataset_id: UUID, db: Database):
+    with db.connect() as conn:
+        try:
+            return Snapshot(conn, dataset_id)
+        except ValueError as exc:
+            raise HTTPException(409, "Dataset failed financial completeness checks") from exc
+
+
+def analyze(snapshot: Annotated[Snapshot, Depends(load_snapshot)], start: date | None = None, end: date | None = None,
             product_id: int | None = Query(None, gt=0), category: str | None = None,
             state: str | None = None, city: str | None = None,
             status: Literal["delivered", "returned", "failed", "cancelled"] | None = None,
@@ -72,11 +80,7 @@ def analyze(dataset_id: UUID, db: Database, start: date | None = None, end: date
     if start and end and start > end:
         raise HTTPException(422, "Start date must precede or equal end date")
     filters = Filters(start, end, product_id, category, state, city, status, method)
-    with db.connect() as conn:
-        try:
-            return Snapshot(conn, dataset_id).select(filters)
-        except ValueError as exc:
-            raise HTTPException(409, "Dataset failed financial completeness checks") from exc
+    return snapshot.select(filters)
 
 
 Scope = Annotated[Analysis, Depends(analyze)]

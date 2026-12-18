@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "vitest run tests/ui.test.jsx",
+    "test": "vitest run tests/ui.test.jsx tests/guest.test.jsx",
     "test:live": "vitest run tests/live.test.jsx"
   },
   "dependencies": {
