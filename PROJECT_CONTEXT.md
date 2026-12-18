@@ -170,3 +170,27 @@ The existing interpreter imported FastAPI, Pydantic, SQLAlchemy, Alembic, pandas
 The Render Blueprint specifies one free web service with a single-owner login and an external Neon PostgreSQL URL. The hosted entry point serves the React build and API together, checks the origin for writes and leaves only the health check public. The development entry point remains loopback-only by convention and has no login. No cloud credentials belong in this repository.
 
 Local validation passed 77 backend tests and 12 frontend tests. The production React build passed. An authenticated in-process check covered all ten routes, built assets, the synthetic overview and PDF export. Docker was unavailable locally. The cloud build, provider sign-in, database provisioning and live verification remain pending. Free plans have quotas and idle sleep. Continuous availability is not guaranteed.
+
+## 2026-12-18 — Live deployment
+
+Render marked commit `6977b34` live on its Free Docker service at [MarginX](https://marginx-fmc6.onrender.com/). Neon confirmed the Free plan in Singapore. HTTPS certificate validation passed. Anonymous GET requests returned 200 and `{"status":"ok"}` at `/health` and 401 at `/`, `/reports`, `/api/v1/datasets` and `/docs`. Chrome displayed the workspace sign-in prompt. The health endpoint checks process availability only. Live dashboard totals still require signed-in verification.
+
+## 2026-12-18 — Authenticated deployment QA
+
+**Financial reconciliation** — Compared the signed-in site's overview CSVs with independent decimal calculations from the ten source CSVs using `backend/verify_demo.py` and the matching order IDs for each filter. All 30 metrics matched for each of the full year, January and COD orders (90 checks). All 110 product amounts matched the reference FactLine export. Management CSV and Excel each matched 30 annual metrics, allowing 1e-8 for Excel numeric precision after converting percentage cells.
+
+| Selection | Orders | Net sales (INR) | Contribution (INR) | Margin |
+| --- | ---: | ---: | ---: | ---: |
+| All 2025 | 12,000 | 19,874,152.00 | 4,982,802.66 | 25.07% |
+| January | 838 | 1,382,383.30 | 356,943.29 | 25.82% |
+| COD | 5,347 | 8,103,352.60 | 1,984,942.10 | 24.50% |
+
+**Feature coverage** — Exercised all ten live pages. Checked date and payment filters, clearing filters, chart controls, six sales groupings, product sorting and categories, state and city tables, customer pagination, segments, buyer types, cohorts and a two-window LTV estimate. Verified settings, rounding, refresh and authenticated API documentation. Data Management checks covered preview pagination, accepted history and the import dialog. Import, duplicate rejection, rollback and deletion were tested against an isolated local database. No hosted records were added or deleted.
+
+**Decisions** — Observed costs totalled INR 519,258.87 across 8,704 distinct orders. Checked the opportunities and margin gap views separately. Shipping at INR 80 and INR 90 for 11,496 dispatches increased modelled contribution by INR 167,048 and INR 52,088 respectively, matching baseline freight less the proposed cost. Removed the extra plan and reset the simulator. Restored the original currency precision and cleared filters.
+
+**Reporting defects** — The original cloud build rendered the UTC cutoff one calendar day early in the PDF and failed to generate the Power BI ZIP. Commit `ba7ed86` converts report metadata to IST and includes the DAX source and setup guide in the Docker image. The PBIX remains excluded.
+
+**Redeployment verified** — Render marked [ba7ed86](https://github.com/workwith-vatsal/MarginX/commit/ba7ed86) live. A fresh signed-in overview matched all 30 annual metrics. Downloaded all four reports again. After normalizing the deployment-specific dataset UUID, the 1,316 management CSV records, values across nine workbook sheets, extracted text on three PDF pages and 34,555 rows across seven Power BI tables matched the baseline. The PDF correctly shows 22 January 2026. The ZIP passed its integrity check and its DAX file and setup guide matched the deployed Git revision byte for byte.
+
+**Local regression results** — 78 backend tests passed, including the new UTC cutoff case. Starlette emitted two dependency deprecation warnings. All 12 frontend unit tests and three frontend integration tests passed. The integration suite used the local API. The signed-in checks above used the hosted website. Large reports and uncached dashboard queries took several seconds on the free instance.
