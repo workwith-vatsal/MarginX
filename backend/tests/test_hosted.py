@@ -1,13 +1,14 @@
 import re
-import time
-import pyotp
-import sqlalchemy as sa
-from app import admin
 import secrets
+import time
+from types import SimpleNamespace
 
+import pyotp
 import pytest
+import sqlalchemy as sa
 from fastapi.testclient import TestClient
 
+from app import admin
 from app.hosted import create_app
 from app.start_hosted import prepare_database
 
@@ -81,6 +82,157 @@ def test_hosted_access(tmp_path, monkeypatch, database):
             from types import SimpleNamespace
             patch.setattr(admin, "time", SimpleNamespace(monotonic=lambda: time.monotonic()+admin.TTL+1))
             assert client.get("/products").status_code == 401
+
+
+@pytest.fixture
+def enrolled(tmp_path, monkeypatch, database):
+    # The session fixture supplies a disposable, randomly named PostgreSQL schema.
+    with database.begin() as conn:
+        conn.execute(sa.text(admin.DDL))
+        conn.execute(sa.text("DELETE FROM marginx_admin"))
+    monkeypatch.setattr(admin, "database", lambda: database)
+    password = secrets.token_hex(24)
+    monkeypatch.setenv("MARGINX_PASSWORD", password)
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "index.html").write_text("dashboard")
+    clock = SimpleNamespace(now=time.time())
+    monkeypatch.setattr(admin, "time", SimpleNamespace(
+        time=lambda: clock.now, monotonic=lambda: clock.now,
+    ))
+    with TestClient(create_app(tmp_path), base_url="https://example.org") as client:
+        seed, original, used = enroll(client, password)
+
+        def next_code():
+            clock.now += 30
+            return pyotp.TOTP(seed).at(clock.now)
+
+        yield SimpleNamespace(client=client, password=password, next_code=next_code,
+                              old=original, used=used, clock=clock, seed=seed)
+    with database.begin() as conn:
+        conn.execute(sa.text("DELETE FROM marginx_admin"))
+
+
+def recovery(a, action="prepare", **fields):
+    return a.client.post("/auth/recovery/" + action, headers=ORIGIN, data=fields)
+
+
+def preview(a):
+    result = recovery(a, password=a.password, code=a.next_code())
+    assert result.status_code == 200 and "no-store" in result.headers["cache-control"]
+    data = result.json()
+    assert len(set(data["codes"])) == 5 and 0 < data["seconds"] <= 300
+    return data
+
+
+def test_replace_recovery_codes(enrolled, database, caplog):
+    a = enrolled
+    # A pending re-enrollment using an old code must not survive rotation.
+    started = a.client.post("/auth/login", headers=ORIGIN, data=dict(password=a.password, code=a.old))
+    setup = re.search(r'name="setup" value="(.*?)"', started.text)[1]
+    pending_seed = re.search(r"<code>(.*?)</code>", started.text)[1]
+    with database.connect() as conn:
+        before = conn.execute(sa.text("SELECT seed,recovery FROM marginx_admin")).one()
+    data = preview(a)
+    with database.connect() as conn:
+        assert conn.execute(sa.text("SELECT seed,recovery FROM marginx_admin")).one() == before
+    assert recovery(a, "confirm", nonce="wrong").status_code == 409
+    assert recovery(a, "confirm", nonce=data["nonce"]).status_code == 204
+    assert recovery(a, "confirm", nonce=data["nonce"]).status_code == 409
+    with database.connect() as conn:
+        after = conn.execute(sa.text("SELECT seed,recovery FROM marginx_admin")).one()
+    assert before.seed == after.seed
+    assert after.recovery == list(map(admin.digest, data["codes"]))
+    assert not set(before.recovery).intersection(after.recovery)
+    assert a.client.get("/settings").text == "dashboard"
+    a.client.post("/auth/logout", headers=ORIGIN)
+    assert a.client.post("/auth/login", headers=ORIGIN, data=dict(
+        setup=setup, code=pyotp.TOTP(pending_seed).at(a.clock.now))).status_code == 401
+    assert a.client.post("/auth/login", headers=ORIGIN, data=dict(
+        password=a.password, code=a.old)).status_code == 401
+    fresh = a.next_code()
+    assert a.client.post("/auth/login", headers=ORIGIN, data=dict(
+        password=a.password, code=fresh)).text == "dashboard"
+    a.client.post("/auth/logout", headers=ORIGIN)
+    # Completing the usual lost-device recovery consumes the new set.
+    a.clock.now = time.time()
+    enroll(a.client, a.password, data["codes"][0])
+    assert a.client.post("/auth/login", headers=ORIGIN, data=dict(
+        password=a.password, code=data["codes"][0])).status_code == 401
+    for secret in [a.password, a.seed, data["nonce"], *data["codes"]]:
+        assert secret not in caplog.text
+
+
+def test_cancel_expire_and_supersede(enrolled, database):
+    a = enrolled
+    first = preview(a)
+    second = preview(a)
+    assert recovery(a, "confirm", nonce=first["nonce"]).status_code == 409
+    assert recovery(a, "cancel", nonce=second["nonce"]).status_code == 204
+    assert recovery(a, "confirm", nonce=second["nonce"]).status_code == 409
+    third = preview(a)
+    a.clock.now += 301
+    assert recovery(a, "confirm", nonce=third["nonce"]).status_code == 409
+    with database.connect() as conn:
+        assert admin.digest(a.old) in conn.scalar(sa.text("SELECT recovery FROM marginx_admin"))
+    a.client.post("/auth/logout", headers=ORIGIN)
+    a.clock.now = time.time()
+    enroll(a.client, a.password, a.old)
+
+
+def test_replacement_requires_fresh_authentication(enrolled):
+    a = enrolled
+    path = "/auth/recovery/prepare"
+    assert a.client.post(path, data=dict(password=a.password, code=a.used)).status_code == 403
+    assert a.client.post(path, headers=ORIGIN, json={}).status_code == 415
+    assert recovery(a, password="x"*4100, code="").status_code == 413
+    for code in [a.used, a.old, "", "12345"]:
+        assert recovery(a, password=a.password, code=code).status_code == 403
+    fresh = a.next_code()
+    assert recovery(a, password="incorrect", code=fresh).status_code == 403
+    assert recovery(a, password=a.password, code=fresh).status_code == 200
+    assert recovery(a, password=a.password, code=fresh).status_code == 403
+    a.client.post("/auth/logout", headers=ORIGIN)
+    for action in ["prepare", "confirm", "cancel"]:
+        assert recovery(a, action, password=a.password, code=a.next_code()).status_code == 401
+
+
+def test_replacement_session_binding(enrolled):
+    a = enrolled
+    data = preview(a)
+    original = a.client.cookies.get(admin.COOKIE)
+    assert a.client.post("/auth/login", headers=ORIGIN, data=dict(
+        password=a.password, code=a.next_code())).text == "dashboard"
+    assert recovery(a, "confirm", nonce=data["nonce"]).status_code == 409
+    other = preview(a)
+    other_session = a.client.cookies.get(admin.COOKIE)
+    a.client.cookies.clear()
+    a.client.cookies.set(admin.COOKIE, original)
+    assert recovery(a, "confirm", nonce=data["nonce"]).status_code == 204
+    a.client.cookies.set(admin.COOKIE, other_session)
+    assert recovery(a, "confirm", nonce=other["nonce"]).status_code == 409
+    expiring = preview(a)
+    a.clock.now += admin.TTL + 1
+    assert recovery(a, "confirm", nonce=expiring["nonce"]).status_code == 401
+
+
+def test_replacement_database_failure(enrolled, database, monkeypatch):
+    data = preview(enrolled)
+
+    def unavailable(pending):
+        raise sa.exc.SQLAlchemyError("private database details")
+
+    monkeypatch.setattr(admin.Admin, "commit_replacement", staticmethod(unavailable))
+    response = recovery(enrolled, "confirm", nonce=data["nonce"])
+    assert response.status_code == 503 and not response.content
+    with database.connect() as conn:
+        assert admin.digest(enrolled.old) in conn.scalar(sa.text("SELECT recovery FROM marginx_admin"))
+
+
+def test_replacement_failure_budget(enrolled):
+    for _ in range(9):  # First-time enrollment used one slot.
+        assert recovery(enrolled, password="invalid").status_code == 403
+    result = recovery(enrolled, password=enrolled.password, code=enrolled.next_code())
+    assert result.status_code == 429 and "retry-after" in result.headers
 
 
 @pytest.fixture

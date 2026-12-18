@@ -6,7 +6,13 @@ Follow the [setup](../README.md) through starting both servers. From the reposit
 
 The check covers 30 metrics in each of the overview, report preview, leakage and simulator responses. It checks flagged costs, unchanged and ₹80 freight estimates, duplicate scenario rejection, every CSV baseline field and net sales, gross profit and contribution across PDF, workbook and both Power BI facts. It keeps downloaded bytes in memory. It does not modify the database.
 
-For the final QA run, expect 75 pytest cases with both database URLs configured, 12 isolated UI cases and three live cases. Run all commands in the README. A skipped database suite is an incomplete run. The manual [walkthrough](PORTFOLIO.md) complements the automated checks.
+At Milestone 8, expect 87 pytest cases with both database URLs configured, 24 isolated UI cases and three local API integration cases. Run all commands in the README. A skipped database suite is an incomplete run. The manual [walkthrough](PORTFOLIO.md) complements the automated checks.
+
+## Administrator recovery
+
+Run `python -m pytest tests/test_hosted.py -q` from the backend with the dedicated local PostgreSQL test database configured. The suite enrolls disposable administrators. It verifies session ownership, same-origin checks, password and fresh authenticator verification, throttling, cancellation, expiry, competing previews, activation, database failure handling and recovery with the new codes. No real administrator credentials are needed.
+
+Run `npm.cmd test` from the frontend for the hosted Settings flow, error states, preview removal and exclusion of the controls from guest and local views. The UI suite uses simulated responses. The separate live API suite checks the local dashboard calculations. Neither suite rotates production codes.
 
 ## React application
 

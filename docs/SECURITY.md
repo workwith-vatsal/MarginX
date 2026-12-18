@@ -8,9 +8,22 @@ The hosted app requires HTTPS. Keep the unauthenticated development servers on l
 
 The hosted startup creates a separate marginx_admin table. The server encrypts the authenticator seed with a key derived from the random Render password and stores recovery code hashes and the last accepted time step. Keep the generated password strong and unique. After password rotation or loss of the authenticator, enter the current password plus one recovery code. Confirming a replacement invalidates all previous codes and sessions. Without recovery codes, database owner intervention is required. After restoring an older backup, rotate the password and enroll again using a code valid at backup time before reopening access. Protect GitHub, Render and Neon accounts with MFA.
 
+## Replace administrator recovery codes
+
+Available in the hosted build that includes Milestone 8. If the authenticator still works, replace lost recovery codes before changing the Render password.
+
+1. Sign in to the administrator workspace. Open **Settings → Recovery codes → Replace recovery codes**.
+2. Enter the current administrator password and a fresh six-digit authenticator code. If you just signed in, wait for the next code. Choose **Generate five codes**. A recovery code cannot authorize this change.
+3. Save all five codes privately in a password manager or on paper. The preview appears once for up to five minutes, bounded by the session lifetime. Never paste the codes into chat or share a screenshot.
+4. Check **I have saved all five codes** and select **Activate new codes**. Wait for the success message before retiring old copies. Keep the existing authenticator entry.
+
+The server stores only hashes of the proposed codes in memory and binds the preview to the session. Cancellation, expiration, logout or restarting the service before confirmation leaves the active set intact. Preparing a new preview in the same session supersedes the previous preview. Activation replaces all five hashes together and clears other pending previews and unfinished recovery setups. It preserves the enrolled authenticator.
+
+If the connection drops during activation, keep both sets private. Repeat the replacement with a fresh authenticator code and keep the final confirmed set. If you have lost both your authenticator and all recovery codes, this feature cannot restore access.
+
 ## Operational limits
 
-- The service allows ten unsuccessful or pending enrollment submissions in a rolling minute. Further credential submissions receive HTTP 429 with a retry interval until a slot expires. Empty login prompts do not consume the limit. This shared cooldown can temporarily delay the owner.
+- The service allows ten failed credentials or pending enrollment submissions in a rolling minute, including failed recovery-code replacement checks. Further credential submissions receive HTTP 429 with a retry interval until a slot expires. Empty login prompts do not consume the limit. This shared cooldown can temporarily delay the owner.
 - A single process allows 180 demo API requests per rolling minute across all visitors, with at most two concurrent calculations. The demo caches one verified sample in memory. Restarts clear counters and cached data. These controls do not guarantee availability under sustained traffic.
 - The browser policy restricts scripts to the site in the dashboard, blocks framing and disables camera, microphone, geolocation and payment access. FastAPI's administrator-only documentation has an exception for its generated scripts and jsDelivr.
 - [Dependabot alerts](https://github.com/workwith-vatsal/MarginX/security/dependabot) are enabled for repository maintainers. Review alerts and test updates before deploying. Each maintainer controls their notification delivery. No automatic upgrades or paid monitoring are required.

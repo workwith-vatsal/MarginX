@@ -26,6 +26,7 @@ import Data from './features/Data'
 import Leakage from './features/Leakage'
 import Simulator from './features/Simulator'
 import Reports from './features/Reports'
+import RecoveryCodes from './features/RecoveryCodes'
 import './decisions.css'
 import { exportCSV } from './format'
 
@@ -130,8 +131,6 @@ function Settings() {
       </label>
       <p>This browser remembers your preference. CSV exports retain the original amounts.</p>
       <h2>Workspace</h2>
-      {!guest && import.meta.env.VITE_HOSTED === 'true' &&
-        <form action="/auth/logout" method="post"><button type="submit">Sign out</button></form>}
       <p>{import.meta.env.VITE_HOSTED ? 'Hosted' : 'Local'} PostgreSQL · INR · Asia/Kolkata · Metric definitions 002</p>
       <div className="actions">
         {guest ? <a className="button" href="https://github.com/workwith-vatsal/MarginX" target="_blank" rel="noreferrer">
@@ -145,6 +144,12 @@ function Settings() {
         </button>
       </div>
       <p>Reports use the selected dataset and filters. Money is exported at source precision.</p>
+      {!guest && import.meta.env.VITE_HOSTED === 'true' && (
+        <>
+          <RecoveryCodes />
+          <form action="/auth/logout" method="post"><button type="submit">Sign out</button></form>
+        </>
+      )}
     </section>
   )
 }

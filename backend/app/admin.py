@@ -4,19 +4,21 @@ import hashlib
 import io
 import secrets
 import time
+from dataclasses import dataclass
 from urllib.parse import parse_qs
 
 import pyotp
 import qrcode
 import sqlalchemy as sa
 from cryptography.fernet import Fernet, InvalidToken
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 
 from app.db.connection import database
 
 COOKIE = "__Host-marginx"
 TTL = 8 * 3600
+REPLACEMENT_TTL = 300
 # Separate from the analytics schema. Only hosted startup provisions this singleton.
 DDL = """CREATE TABLE IF NOT EXISTS marginx_admin (
     singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
@@ -26,6 +28,26 @@ DDL = """CREATE TABLE IF NOT EXISTS marginx_admin (
 
 def digest(code):
     return hashlib.sha256(code.encode()).hexdigest()
+
+
+def recovery_codes():
+    return [secrets.token_hex(12) for _ in range(5)]
+
+
+def otp_step(seed, code):
+    now = int(time.time()) // 30
+    otp = pyotp.TOTP(seed)
+    return next((i for i in (now, now - 1, now + 1)
+                 if secrets.compare_digest(otp.at(i * 30).encode(), code.encode())), None)
+
+
+@dataclass(frozen=True, repr=False)
+class Replacement:
+    expires: float
+    nonce: str
+    seed: bytes
+    previous: list[str]
+    hashes: list[str]
 
 
 def page(message="", setup="", status=401):
@@ -57,12 +79,15 @@ class Admin:
         self.box = Fernet(base64.urlsafe_b64encode(key))
         self.sessions = {}
         self.pending = {}
+        self.replacements = {}
 
     def active(self, request):
         return self.sessions.get(request.cookies.get(COOKIE), 0) > time.monotonic()
 
     def logout(self, request):
-        self.sessions.pop(request.cookies.get(COOKIE), None)
+        token = request.cookies.get(COOKIE)
+        self.sessions.pop(token, None)
+        self.replacements.pop(token, None)
         response = RedirectResponse("/", 303)
         response.delete_cookie(COOKIE, secure=True, httponly=True, samesite="strict")
         return response
@@ -70,7 +95,7 @@ class Admin:
     def enroll(self, previous):
         nonce = secrets.token_urlsafe(32)
         seed = pyotp.random_base32()
-        codes = [secrets.token_hex(12) for _ in range(5)]
+        codes = recovery_codes()
         self.pending[nonce] = (time.monotonic() + 600, previous, seed, list(map(digest, codes)))
         image = io.BytesIO()
         qrcode.make(pyotp.TOTP(seed).provisioning_uri("Administrator", issuer_name="MarginX"),
@@ -104,10 +129,7 @@ class Admin:
                     seed = self.box.decrypt(previous).decode()
                 except InvalidToken:
                     return None
-            now = int(time.time()) // 30
-            otp = pyotp.TOTP(seed)
-            step = next((i for i in (now, now-1, now+1)
-                         if secrets.compare_digest(otp.at(i*30).encode(), code.encode())), None)
+            step = otp_step(seed, code)
             if step is None or (not setup and step <= row.last_step):
                 return None
             if setup:
@@ -121,6 +143,72 @@ class Admin:
                 return "reset" if result.rowcount else None
             conn.execute(sa.text("UPDATE marginx_admin SET last_step=:step"), dict(step=step))
             return "ok"
+
+    def prepare_replacement(self, code):
+        # A recovery code may start re-enrollment at login, but cannot authorize rotation.
+        with database().begin() as conn:
+            row = conn.execute(sa.text(
+                "SELECT seed,last_step,recovery FROM marginx_admin FOR UPDATE"
+            )).first()
+            if not row:
+                return None
+            try:
+                seed = self.box.decrypt(bytes(row.seed)).decode()
+            except InvalidToken:
+                return None
+            step = otp_step(seed, code)
+            if step is None or step <= row.last_step:
+                return None
+            conn.execute(sa.text("UPDATE marginx_admin SET last_step=:step"), dict(step=step))
+            return bytes(row.seed), row.recovery
+
+    @staticmethod
+    def commit_replacement(pending):
+        # Compare both the enrolled factor and the set that was live at preview time.
+        with database().begin() as conn:
+            result = conn.execute(sa.text("""
+                UPDATE marginx_admin SET recovery=:hashes
+                WHERE singleton AND seed=:seed AND recovery=:previous
+            """), dict(hashes=pending.hashes, seed=pending.seed, previous=pending.previous))
+            return result.rowcount == 1
+
+    async def replace_codes(self, request, action, fields):
+        if not self.active(request):
+            return Response(status_code=401)
+        token = request.cookies[COOKIE]
+        if action == "prepare":
+            password = fields.get("password", [""])[0]
+            code = fields.get("code", [""])[0].strip()
+            if not secrets.compare_digest(password.encode(), self.password):
+                return Response(status_code=403)
+            current = await run_in_threadpool(self.prepare_replacement, code)
+            if current is None:
+                return Response(status_code=403)
+            expires = min(self.sessions[token], time.monotonic() + REPLACEMENT_TTL)
+            if expires <= time.monotonic():
+                return Response(status_code=401)
+            codes = recovery_codes()
+            nonce = secrets.token_urlsafe(32)
+            self.replacements[token] = Replacement(
+                expires, nonce, *current, list(map(digest, codes))
+            )
+            return JSONResponse(dict(codes=codes, nonce=nonce, seconds=int(expires - time.monotonic())))
+
+        pending = self.replacements.get(token)
+        nonce = fields.get("nonce", [""])[0]
+        if not pending or not secrets.compare_digest(nonce.encode(), pending.nonce.encode()):
+            return Response(status_code=409)
+        del self.replacements[token]
+        if action == "cancel":
+            return Response(status_code=204)
+        if action != "confirm" or time.monotonic() >= pending.expires:
+            return Response(status_code=409)
+        if not await run_in_threadpool(self.commit_replacement, pending):
+            return Response(status_code=409)
+        # Discard competing previews and recovery enrollments started with old codes.
+        self.replacements.clear()
+        self.pending.clear()
+        return Response(status_code=204)
 
     @staticmethod
     async def parse_login(request):
@@ -157,9 +245,12 @@ class Admin:
         if result == "reset":
             self.pending.clear()
             self.sessions.clear()
+            self.replacements.clear()
         token = secrets.token_urlsafe(32)
         if len(self.sessions) >= 8:
             self.sessions.pop(next(iter(self.sessions)))
+        self.replacements = {k: v for k, v in self.replacements.items()
+                             if k in self.sessions and v.expires > time.monotonic()}
         self.sessions[token] = time.monotonic() + TTL
         response = RedirectResponse("/", 303)
         response.set_cookie(COOKIE, token, max_age=TTL, secure=True, httponly=True, samesite="strict")

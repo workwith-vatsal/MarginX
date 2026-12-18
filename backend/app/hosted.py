@@ -5,14 +5,21 @@ import time
 from collections import deque
 from math import ceil
 from pathlib import Path
-from app.admin import Admin, page as login_page
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.exc import SQLAlchemyError
 
+from app.admin import Admin, page as login_page
 from app.main import app as api
 from app.guest import demo_app
+
+RECOVERY_ACTIONS = {
+    "/auth/recovery/prepare": "prepare",
+    "/auth/recovery/confirm": "confirm",
+    "/auth/recovery/cancel": "cancel",
+}
 
 
 class Window:
@@ -41,7 +48,7 @@ def create_app(dist=None):
     if len(password) < 24 or not password.isascii() or not password.isprintable():
         raise RuntimeError("Set MARGINX_PASSWORD to a random printable ASCII secret of 24+ characters")
     admin = Admin(password)
-    login_lock = asyncio.Lock()
+    auth_lock = asyncio.Lock()
     dist = dist or Path(__file__).resolve().parents[2] / "frontend" / "dist"
     if not (dist / "index.html").is_file():
         raise RuntimeError("Build the React frontend before starting the hosted app")
@@ -60,19 +67,29 @@ def create_app(dist=None):
             origin = request.headers.get("origin")
             if origin != "https://" + request.headers.get("host", ""):
                 return Response(status_code=403)
-        if path == "/auth/login" and request.method == "POST":
+        action = RECOVERY_ACTIONS.get(path)
+        if (path == "/auth/login" or action) and request.method == "POST":
             fields = await admin.parse_login(request)
             if isinstance(fields, Response):
                 return fields
-            async with login_lock:
-                if delay := failures.retry_after():
+            async with auth_lock:
+                if action not in {"confirm", "cancel"} and (delay := failures.retry_after()):
                     return throttle(delay)
+                if action:
+                    try:
+                        response = await admin.replace_codes(request, action, fields)
+                    except SQLAlchemyError:
+                        return Response(status_code=503)
+                    if action == "prepare" and response.status_code == 403:
+                        failures.record()
+                    return response
                 response = await admin.login(fields)
                 if response.status_code != 303:
                     failures.record()
                 return response
         if path == "/auth/logout" and request.method == "POST":
-            return admin.logout(request)
+            async with auth_lock:
+                return admin.logout(request)
         if not guest and not path.startswith("/assets/") and not admin.active(request):
             if request.method == "GET" and not path.startswith("/api/"):
                 return login_page()

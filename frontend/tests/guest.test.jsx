@@ -27,6 +27,7 @@ test('the public demo uses a separate catalog and omits management and admin too
   expect(await screen.findByText('Read-only demo')).toBeTruthy()
   expect(screen.queryByText('Data Management')).toBeNull()
   expect(screen.queryByText('API documentation')).toBeNull()
+  expect(screen.queryByText('Replace recovery codes')).toBeNull()
   expect(screen.getByText('Reports').closest('a').pathname).toBe('/demo/reports')
   expect(fetch).toHaveBeenCalledTimes(2)
 })

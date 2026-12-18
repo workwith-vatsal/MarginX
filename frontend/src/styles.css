@@ -296,6 +296,56 @@ header p {
 .tabs {
   flex-wrap: wrap;
 }
+.recovery,
+.recovery form,
+.recovery-preview {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 560px;
+}
+.recovery {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.recovery h2,
+.recovery-saved {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  align-items: center;
+}
+.recovery h2 svg,
+.recovery [role='status'] {
+  color: var(--accent);
+}
+.recovery form label {
+  width: min(100%, 345px);
+}
+.recovery h3 {
+  font-weight: 650;
+}
+.recovery pre {
+  padding: 12px 16px;
+  max-width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #f4f2ff;
+  border-radius: 9px;
+  font-size: 13px;
+  line-height: 1.9;
+  user-select: all;
+}
+.recovery-saved input {
+  min-height: 18px;
+  width: 18px;
+  accent-color: var(--accent);
+}
+.recovery .actions button {
+  flex-wrap: wrap;
+  white-space: normal;
+}
 .kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

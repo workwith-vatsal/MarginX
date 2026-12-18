@@ -33,6 +33,12 @@ function mount(path, router) {
   return fetch
 }
 
+test('local settings have no hosted recovery controls', async () => {
+  mount('/settings', () => ({}))
+  await screen.findByText('Display preferences')
+  expect(screen.queryByText('Replace recovery codes')).toBeNull()
+})
+
 test('reports block downloads on empty selections', async () => {
   mount('/reports', () => ({ data: { baseline: { orders: 0 } } }))
   expect(await screen.findByText(/No orders match/)).toBeTruthy()
