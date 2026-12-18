@@ -194,3 +194,7 @@ Render marked commit `6977b34` live on its Free Docker service at [MarginX](http
 **Redeployment verified** — Render marked [ba7ed86](https://github.com/workwith-vatsal/MarginX/commit/ba7ed86) live. A fresh signed-in overview matched all 30 annual metrics. Downloaded all four reports again. After normalizing the deployment-specific dataset UUID, the 1,316 management CSV records, values across nine workbook sheets, extracted text on three PDF pages and 34,555 rows across seven Power BI tables matched the baseline. The PDF correctly shows 22 January 2026. The ZIP passed its integrity check and its DAX file and setup guide matched the deployed Git revision byte for byte.
 
 **Local regression results** — 78 backend tests passed, including the new UTC cutoff case. Starlette emitted two dependency deprecation warnings. All 12 frontend unit tests and three frontend integration tests passed. The integration suite used the local API. The signed-in checks above used the hosted website. Large reports and uncached dashboard queries took several seconds on the free instance.
+
+## 2026-12-18 — Live website link on GitHub
+
+The README and GitHub About website field point to the [live MarginX dashboard](https://marginx-fmc6.onrender.com/). The README identifies the sign-in requirement and links to the [public walkthrough](docs/PORTFOLIO.md) for visitors without credentials. This documentation update leaves the application, authentication settings and hosted data unchanged.

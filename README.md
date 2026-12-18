@@ -1,8 +1,10 @@
 # MarginX | E-commerce profit and decision analysis
 
+**[Open the live MarginX dashboard](https://marginx-fmc6.onrender.com/)** (sign-in required) · [Explore the five-minute walkthrough](docs/PORTFOLIO.md) (no sign-in needed)
+
 MarginX follows Indian e-commerce orders from list price to contribution profit. It helps a merchandising team identify products that generate sales but leave little profit after returns, freight and payment fees. An operations team can compare policies against the same orders before committing to a trial.
 
-[Five-minute demo](docs/PORTFOLIO.md) · [Cost review](#where-do-costs-add-up) · [Power BI](#power-bi-desktop) · [Run locally](#run-locally) · [Tests](docs/TESTING.md)
+[Cost review](#where-do-costs-add-up) · [Power BI](#power-bi-desktop) · [Run locally](#run-locally) · [Tests](docs/TESTING.md)
 
 The repository includes a reproducible **synthetic** sample generator, PostgreSQL views, a FastAPI backend, a React application and the source for a three-page Power BI report. All examples use 2025 order dates and INR excluding GST. Run locally or [deploy a private workspace](#deploy-a-private-workspace).
 
