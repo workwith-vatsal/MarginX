@@ -10,6 +10,8 @@
 !backend/app/**
 !backend/migrations/
 !backend/migrations/**
+!powerbi/Measures.dax
+!docs/POWER_BI_GUIDE.md
 **/__pycache__/
 **/*.pyc
 **/.env*

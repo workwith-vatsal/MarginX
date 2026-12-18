@@ -1,5 +1,6 @@
 """Read the actual wire formats and compare them with the independent dashboard."""
 import csv
+from datetime import timezone
 from decimal import Decimal as D
 from io import BytesIO, StringIO
 from zipfile import ZipFile
@@ -13,6 +14,7 @@ from app.analytics.engine import Filters
 from app.analytics.metrics import MONEY
 from app.db.connection import database as get_database
 from app.main import app
+from app.reporting.model import provenance
 from app.reporting.tabular import safe
 
 
@@ -35,6 +37,12 @@ def reports(database, sample):
 
 def csv_rows(data):
     return list(csv.DictReader(StringIO(data.decode("utf-8-sig"))))
+
+
+def test_utc_database_preserves_indian_cutoff(sample):
+    scope = sample.select()
+    scope.metadata = dict(scope.metadata, cutoff=scope.metadata["cutoff"].astimezone(timezone.utc))
+    assert provenance(scope)["cutoff"] == "2026-01-22T00:00:00+05:30"
 
 
 def test_preview(reports, sample):

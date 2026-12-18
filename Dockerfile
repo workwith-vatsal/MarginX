@@ -13,6 +13,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/app ./app
 COPY backend/migrations ./migrations
 COPY backend/alembic.ini .
+COPY powerbi/Measures.dax /srv/powerbi/Measures.dax
+COPY docs/POWER_BI_GUIDE.md /srv/docs/POWER_BI_GUIDE.md
 COPY --from=web /build/dist /srv/frontend/dist
 USER 10001:10001
 CMD ["python", "-m", "app.start_hosted"]

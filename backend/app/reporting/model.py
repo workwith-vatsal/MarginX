@@ -2,6 +2,7 @@
 from dataclasses import asdict
 
 from app.analytics.leakage import leakage
+from app.datasets.sample import IST
 
 METHODS = [
     "INR excluding GST, attributed to the original order date in Asia/Kolkata.",
@@ -20,7 +21,7 @@ def provenance(scope):
     filters = {k: str(v) for k, v in asdict(scope.filters).items() if v is not None}
     return dict(dataset_id=str(meta["dataset_id"]), dataset=meta["name"],
                 origin="Synthetic" if meta["synthetic"] else "Uploaded",
-                digest=meta["digest"], cutoff=meta["cutoff"].isoformat(),
+                digest=meta["digest"], cutoff=meta["cutoff"].astimezone(IST).isoformat(),
                 first_day=str(scope.lines.day.min()), last_day=str(scope.lines.day.max()),
                 filters=" | ".join(f"{k}={v}" for k, v in filters.items()) or "All orders",
                 currency="INR", definitions="002")
