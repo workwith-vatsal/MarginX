@@ -2,9 +2,11 @@
 
 MarginX follows Indian e-commerce orders from list price to contribution profit. It helps a merchandising team identify products that generate sales but leave little profit after returns, freight and payment fees. An operations team can compare policies against the same orders before committing to a trial.
 
-[Five-minute demo](docs/PORTFOLIO.md) · [Run locally](#run-locally) · [SQL case study](docs/product_review.sql) · [Power BI](#power-bi-desktop) · [Tests](docs/TESTING.md)
+[Five-minute demo](docs/PORTFOLIO.md) · [Cost review](#where-do-costs-add-up) · [Power BI](#power-bi-desktop) · [Run locally](#run-locally) · [Tests](docs/TESTING.md)
 
 The repository includes a reproducible **synthetic** sample generator, PostgreSQL views, a FastAPI backend, a React application and the source for a three-page Power BI report. All examples use 2025 order dates and INR excluding GST. The app runs locally.
+
+![MarginX executive overview showing 12,000 orders, a 25.07% contribution margin, monthly sales and profit, and a breakdown of variable costs.](docs/screenshots/app-overview.jpg)
 
 ## Which product deserves the next promotion?
 
@@ -16,9 +18,29 @@ In the **synthetic 2025 sample**, Pulse earbuds led net sales, yet ranked eighth
 | Canvas backpack | ₹21,37,571.80 | ₹9,57,615.58 | 44.80% |
 | All 12,000 orders | ₹1,98,74,152.00 | ₹49,82,802.66 | 25.07% |
 
-That gap warrants a test of price and supplier terms for earbuds. Historical margins alone cannot predict how buyers will respond. The [portfolio walkthrough](docs/PORTFOLIO.md) includes a five-minute demo, runnable SQL, interview questions and a screenshot checklist.
+![Power BI Product economics ranks Canvas backpack first for contribution and Pulse earbuds first for net sales.](docs/screenshots/powerbi-products.png)
+
+The [SQL case study](docs/product_review.sql) reproduces the two Power BI rankings. The gap warrants a test of price and supplier terms for earbuds. Historical margins alone cannot predict how buyers will respond.
+
+## Where do costs add up?
+
+MarginX flagged ₹5,19,258.87 across 8,704 orders. Of that, ₹1,49,408 came from 822 failed cash-on-delivery (COD) attempts. These costs already reduce contribution. The review suggests testing address confirmation before dispatch.
+
+<details>
+<summary>Inspect the failed COD calculation and affected products and states</summary>
+
+![Profit Leakage shows the flagged costs and expands failed COD deliveries to explain the calculation, possible cause and proposed action.](docs/screenshots/app-leakage.jpg)
+
+</details>
 
 **What would a lower freight rate change?** Across 11,496 dispatches, an all-in rate of ₹80 would reduce freight from ₹10,86,728 to ₹9,19,680. At fixed demand and unchanged delivery outcomes, projected contribution rises by ₹1,67,048 (3.35%). The [scenario model](docs/DECISION_INTELLIGENCE.md) explains which assumptions to test with a carrier pilot.
+
+<details>
+<summary>Compare the baseline with ₹90 and ₹80 freight quotes</summary>
+
+![Decision Simulator compares projected contribution gains of ₹52,088 at ₹90 per dispatch and ₹1,67,048 at ₹80 per dispatch.](docs/screenshots/app-simulator.jpg)
+
+</details>
 
 ## How it works
 
@@ -97,6 +119,19 @@ The [QA record](PROJECT_CONTEXT.md) documents 75 backend tests, 12 isolated UI t
 This is a local, single-user portfolio application. Keep both servers on loopback. Authentication, hosted deployment and production load testing are outside the current scope. Snapshots are processed in memory. Use pseudonymous data and keep credentials, imports and exports out of Git. The sample is fictional. Contribution excludes fixed overhead, and simulated changes assume fixed demand. No realised savings or causal effects have been measured. PDF space and font coverage can limit long or multilingual labels. Use the workbook or CSV for full text.
 
 ## Power BI Desktop
+
+The executive page connects the monthly trend to state-level contribution. The same 12,000 orders and ₹49,82,802.66 contribution appear in the app and Power BI.
+
+![Power BI Executive overview with six KPIs, monthly sales and contribution, and state rankings led by Maharashtra.](docs/screenshots/powerbi-overview.png)
+
+<details>
+<summary>Explore Regional operations and COD failure rates</summary>
+
+Bihar had the highest COD failure rate in the sample. Compare the number of attempts and shipping costs before prioritising a region for a pilot.
+
+![Power BI Regional operations compares contribution and COD failure rates by state, with delivery counts, failed COD costs and city details.](docs/screenshots/powerbi-regions.png)
+
+</details>
 
 The [project generator](powerbi/build_desktop.py) creates three pages covering executive performance, product economics and regional operations. In Reports, clear filters and download the Power BI ZIP and management CSV for the synthetic sample. Follow the [Desktop guide](docs/POWER_BI_GUIDE.md) to build the project, refresh the model and save a PBIX. The binary and generated data stay outside Git.
 

@@ -139,3 +139,13 @@ The existing interpreter imported FastAPI, Pydantic, SQLAlchemy, Alembic, pandas
 **Publication checks** — Reviewed the 99-file initial Git index, including file types, environment templates, dependency sources, credential patterns, personal paths and long values. Reviewed matches were code that generates or passes local connection settings, documentation, integrity hashes and generated sample filenames. No actual credentials or sensitive files were identified. The tracked .env.example has empty values. The commit uses a GitHub no-reply identity. Verified that documentation links point to included files.
 
 **Exclusions** — The populated .env, local PostgreSQL cluster, generated records, exports, archives, PBIX, Power BI workspace, logs, build output and installed dependencies stay local. Added ignore patterns for local configuration, data exports and certificates. The repository contains data/.gitkeep so the database helper has a parent folder on a fresh checkout. The earlier local source archive predates the Power BI follow-up. Use this repository for the current source.
+
+## 2026-12-18 · README screenshots
+
+**Scope** — Captured the running MarginX application and the saved Power BI Desktop report using the unfiltered Synthetic India 2025 sample. Added six screenshots in docs/screenshots and embedded them in README.md with relative paths and descriptive alt text. The overview and product rankings are visible inline. Expandable sections show the failed COD investigation, freight comparison and regional report.
+
+**Evidence** — The app and Power BI executive views both show 12,000 orders, INR 4,982,802.66 contribution and 25.07% margin. The app capture compares projected increases of INR 52,088 and INR 167,048 at INR 90 and INR 80 per dispatch. The three Power BI images contain only the report canvas. The running app and Desktop were returned to their overview pages.
+
+**Publication boundary** — Reviewed the six image areas for personal information, account controls, file paths and unrelated windows. Only the synthetic report views and documentation are included in this update. Full-window working captures, local data, credentials and the Power BI binary remain excluded. No application code or economic assumptions changed.
+
+**Local file check** — The ignored PBIX has a modification time after the captures. Its SHA-256 differs from the earlier Desktop record. The archive passed its integrity check and retains all three page names and 40 visual containers. The cause of the file change was not established. The earlier DAX results apply to the previously verified file. This documentation update did not rerun the model queries.
