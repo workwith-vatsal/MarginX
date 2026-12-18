@@ -149,3 +149,18 @@ The existing interpreter imported FastAPI, Pydantic, SQLAlchemy, Alembic, pandas
 **Publication boundary** — Reviewed the six image areas for personal information, account controls, file paths and unrelated windows. Only the synthetic report views and documentation are included in this update. Full-window working captures, local data, credentials and the Power BI binary remain excluded. No application code or economic assumptions changed.
 
 **Local file check** — The ignored PBIX has a modification time after the captures. Its SHA-256 differs from the earlier Desktop record. The archive passed its integrity check and retains all three page names and 40 visual containers. The cause of the file change was not established. The earlier DAX results apply to the previously verified file. This documentation update did not rerun the model queries.
+
+## 2026-12-18 — PBIX checksum investigation and Desktop verification
+
+**Outcome** — The current local `powerbi/MarginX.pbix` passed the data, DAX and rendering checks below. Verification used a hash-matched copy in `data/PowerBI/audit-20261218/`. The original was left unchanged.
+
+| 17 Dec local save time | Bytes | SHA-256 |
+| --- | ---: | --- |
+| 22:45:22 | 1,605,980 | `90FAC263E58D5CE246BBB58622BF76B6B25F003B00111006935E1FFA785DB465` |
+| 23:00:39 | 1,606,036 | `2F3DDA4B5387A629221E943045880F8B6B1A2472D61136AB104E5CF83C2451A7` |
+
+**Likely cause** — Desktop appears to have saved the collapsed Filters pane after the screenshot session. Removing only that setting in memory reduced the compressed report JSON from 388 to 332 bytes, accounting for the 56-byte increase. All 53 archive entries passed CRC checks. The later timestamps cover 45 report JSON entries and SecurityBindings. DataModel retains its earlier timestamp and 1,567,313-byte size. Its current SHA-256 is `dd95d874a0dd1c14db58d2fefa54f1590c2fa88879d73e1d0f296e1b424cfe12`. No earlier binary or separate model hash was available to prove the precise changes or identify what triggered the save.
+
+**Model and calculations** — All 34,555 rows across seven tables matched the synthetic Power BI export for dataset `dfe8528372be`, including duplicates, after normalizing dates and decimal representations. All nine active one-to-many relationships passed. All 23 expressions matched `Measures.dax`. Against the management export, 736 of 736 comparisons passed across the overall result, 12 months, 10 products and nine states. Eight failed-COD checks passed. All eight verification CSVs matched the previous run byte for byte. Local comparison details are in `data/PowerBI/audit-20261218/data/PowerBI/checks/parity.csv`.
+
+**Dashboard** — Executive overview, Product economics and Regional operations rendered in Desktop without visual errors. Page order, default page and all 40 visual layouts and field bindings matched the generated report. The 11 slicers differed only in schema version and explicit active projection metadata. Verified totals include 12,000 orders, INR 19,874,152.00 net sales, INR 6,805,013.75 gross profit, INR 4,982,802.66 contribution profit, 25.07% contribution margin and INR 149,408.00 failed COD cost.
